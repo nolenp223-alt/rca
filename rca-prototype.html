@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>RCA — Rolling Context Assistant</title>
+<style>
+  :root{--bg:#05060a;--panel:#0e1018;--ink:#f3f5fa;--dim:#8a90a2;--accent:#5b8cff;--good:#37d67a;--warn:#ff9f43;--line:#1d2130;}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;}
+  body{background:radial-gradient(1200px 800px at 50% -10%,#131a2e 0%,var(--bg) 60%);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+    display:flex;align-items:center;justify-content:center;min-height:100%;padding:26px;gap:30px;flex-wrap:wrap;overflow-x:hidden;}
+  .phone{position:relative;width:340px;height:710px;border-radius:54px;background:linear-gradient(160deg,#23262f,#0c0d12);
+    padding:13px;box-shadow:0 40px 90px rgba(0,0,0,.6),inset 0 0 0 2px #2c2f3a;}
+  .action-btn{position:absolute;left:-5px;top:170px;width:5px;height:74px;border-radius:4px;background:linear-gradient(#3a3f4d,#23262f);cursor:pointer;}
+  .action-label{position:absolute;left:-126px;top:182px;width:116px;text-align:right;font-size:11px;color:var(--dim);line-height:1.3;cursor:pointer;user-select:none;}
+  .action-label b{color:var(--accent);}
+  .screen{position:relative;width:100%;height:100%;border-radius:42px;overflow:hidden;background:linear-gradient(180deg,#0a0c14,#0d1322);display:flex;flex-direction:column;}
+
+  /* Dynamic-Island status pill (the subtle indicator) */
+  .island{position:absolute;top:9px;left:50%;transform:translateX(-50%);min-width:112px;height:30px;background:#000;border-radius:18px;z-index:96;
+    display:flex;align-items:center;justify-content:center;gap:7px;padding:0 14px;font-size:12px;font-weight:600;color:#fff;transition:.3s;white-space:nowrap;}
+  .island .dot{width:9px;height:9px;border-radius:50%;background:#3a3f4d;transition:.3s;}
+  .island.listen .dot{background:var(--warn);box-shadow:0 0 8px var(--warn);animation:pulse 1.6s infinite;}
+  .island.think .dot{background:var(--accent);box-shadow:0 0 8px var(--accent);animation:pulse .8s infinite;}
+  .island.act .dot{background:var(--good);box-shadow:0 0 8px var(--good);}
+  .island.warn .dot{background:var(--warn);box-shadow:0 0 8px var(--warn);}
+  @keyframes pulse{50%{opacity:.4}}
+
+  .statusbar{display:flex;justify-content:space-between;align-items:center;padding:14px 24px 4px;font-size:12px;font-weight:600;z-index:30;}
+  .home{flex:1;display:flex;flex-direction:column;padding:6px 16px 8px;gap:10px;overflow:hidden;}
+  .brand{display:flex;align-items:center;gap:10px;}
+  .logo{width:32px;height:32px;border-radius:10px;background:linear-gradient(140deg,var(--accent),#9b6bff);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;}
+  .brand .t{font-weight:700;font-size:15px;}
+  .brand .s{font-size:11px;color:var(--dim);}
+  .bufferCard{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px;}
+  .bufHead{display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;}
+  .bufHead .lbl{font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:var(--dim);}
+  .badge{font-size:12px;font-weight:700;color:var(--good);background:rgba(55,214,122,.12);padding:3px 9px;border-radius:20px;}
+  canvas{width:100%;height:50px;display:block;border-radius:10px;background:#070910;}
+  .bufFoot{display:flex;justify-content:space-between;font-size:10px;color:var(--dim);margin-top:5px;}
+  .scriptCard{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px;display:flex;flex-direction:column;min-height:50px;}
+  .scriptCard .lbl{font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:var(--dim);margin-bottom:5px;}
+  .transcript{flex:1;overflow:hidden;font-size:14px;line-height:1.45;display:flex;align-items:flex-end;flex-wrap:wrap;align-content:flex-end;gap:2px;}
+  .transcript .w{opacity:.95;transition:opacity .5s;}
+  .transcript .w.old{opacity:.28;}
+  .transcript .hint{color:var(--dim);font-size:13px;}
+  .saybar input{width:100%;background:#11151f;border:1px solid var(--line);border-radius:13px;padding:10px 12px;color:#fff;font-size:13px;}
+  .saybar input::placeholder{color:#5b6173;}
+  .chips{display:flex;gap:7px;overflow-x:auto;padding-bottom:2px;}
+  .chips::-webkit-scrollbar{display:none;}
+  .chip{flex:0 0 auto;font-size:12px;background:#161a26;border:1px solid var(--line);color:var(--ink);padding:7px 11px;border-radius:20px;cursor:pointer;white-space:nowrap;}
+  .chip:active{background:#1e2433;}
+  .claudeRow{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--dim);}
+  .claudeRow input{flex:1;background:#11151f;border:1px solid var(--line);border-radius:11px;padding:8px 10px;color:#fff;font-size:11px;}
+  .dotok{width:8px;height:8px;border-radius:50%;background:#3a3f4d;flex:0 0 auto;}
+  .dotok.on{background:var(--good);box-shadow:0 0 8px var(--good);}
+  .dotok.bad{background:#ff6b6b;box-shadow:0 0 8px #ff6b6b;}
+  .dotok.warn{background:var(--warn);box-shadow:0 0 8px var(--warn);}
+  .keyStatus{font-size:10px;color:var(--dim);margin:-2px 0 0 16px;min-height:11px;}
+  .keyStatus.valid{color:var(--good);}
+  .keyStatus.invalid{color:#ff6b6b;}
+  .keyStatus.warn,.keyStatus.checking{color:var(--warn);}
+  #brainLabel{flex:0 0 auto;font-weight:700;color:var(--good);}
+  .startRow{display:flex;gap:8px;}
+  .btn{flex:1;border:none;border-radius:14px;padding:13px;font-size:14px;font-weight:700;cursor:pointer;color:#fff;background:var(--accent);transition:.2s;}
+  .btn.stop{background:#2a2e3c;}
+  .btn.ghost{flex:0 0 auto;background:#1b2233;color:var(--accent);padding:13px 14px;}
+  .btn:active{transform:scale(.97);}
+
+  .corner{position:absolute;top:50px;right:16px;z-index:92;display:flex;align-items:center;gap:7px;background:rgba(8,10,16,.85);border:1px solid var(--line);padding:6px 11px;border-radius:20px;font-size:12px;opacity:0;transform:translateY(-6px);transition:.25s;backdrop-filter:blur(6px);}
+  .corner.show{opacity:1;transform:none;}
+  .spin{width:13px;height:13px;border-radius:50%;border:2px solid rgba(255,255,255,.25);border-top-color:var(--accent);animation:sp .7s linear infinite;}
+  @keyframes sp{to{transform:rotate(360deg)}}
+
+  .banner{position:absolute;top:46px;left:14px;right:14px;z-index:91;text-align:center;font-size:14px;color:#fff;background:rgba(91,140,255,.92);padding:9px 12px;border-radius:14px;opacity:0;transform:translateY(-8px);transition:.3s;box-shadow:0 8px 24px rgba(0,0,0,.4);}
+  .banner.show{opacity:1;transform:none;}
+
+  .stage{position:absolute;inset:0;z-index:45;transform:translateY(100%);transition:transform .42s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;}
+  .stage.up{transform:none;animation:appopen .4s cubic-bezier(.2,.8,.2,1);}
+  @keyframes appopen{from{transform:scale(.55) translateY(30%);opacity:.1;border-radius:46px}to{transform:none;opacity:1;border-radius:0}}
+  .appbar{display:flex;align-items:center;gap:9px;padding:48px 16px 10px;font-weight:700;font-size:16px;color:#fff;}
+  .appbar .ico{width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:14px;}
+  .appbody{flex:1;overflow:auto;padding:6px 16px 44px;}
+  .close{position:absolute;top:48px;right:16px;z-index:60;background:rgba(255,255,255,.14);border:none;color:#fff;width:30px;height:30px;border-radius:50%;font-size:15px;cursor:pointer;}
+  .src-tag{position:absolute;bottom:34px;left:0;right:0;text-align:center;font-size:11px;color:rgba(255,255,255,.7);}
+  .reason{font-size:11px;color:var(--dim);margin:0 16px 4px;}
+  .row{background:rgba(255,255,255,.06);border-radius:14px;padding:12px 14px;margin-bottom:9px;}
+  .row.sel{outline:2px solid var(--accent);background:rgba(91,140,255,.16);}
+  .row .big{font-weight:700;font-size:15px;}
+  .muted{color:rgba(255,255,255,.55);font-size:13px;}
+  .field{display:flex;justify-content:space-between;padding:12px 2px;border-bottom:1px solid rgba(255,255,255,.08);font-size:14px;}
+  .field .blank{color:rgba(255,255,255,.32);font-style:italic;}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;}
+  .ph{aspect-ratio:1;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:26px;}
+  .searchbar{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.1);border-radius:11px;padding:9px 12px;margin-bottom:12px;font-size:14px;}
+  .msgbubble{max-width:80%;margin-left:auto;background:var(--accent);color:#fff;padding:10px 13px;border-radius:18px 18px 4px 18px;font-size:14px;}
+  .composer{display:flex;gap:8px;align-items:center;margin-top:12px;}
+  .composer input{flex:1;background:rgba(255,255,255,.1);border:none;border-radius:20px;padding:11px 14px;color:#fff;font-size:14px;}
+  .composer .send{width:34px;height:34px;border-radius:50%;background:#3a3f4d;display:flex;align-items:center;justify-content:center;}
+  .note{font-size:11px;color:var(--warn);text-align:center;margin-top:8px;}
+  .answer{font-size:17px;line-height:1.5;margin:10px 0;}
+  .mapwrap{height:200px;border-radius:16px;overflow:hidden;position:relative;background:linear-gradient(135deg,#1b2a44,#16324a);}
+  .mapwrap .pin{position:absolute;top:42%;left:50%;transform:translate(-50%,-50%);font-size:34px;}
+  .mapwrap .route{position:absolute;left:20%;top:75%;width:60%;height:3px;background:var(--accent);border-radius:2px;box-shadow:0 0 8px var(--accent);}
+  .cam{flex:1;background:radial-gradient(circle at 50% 40%,#222,#000);position:relative;display:flex;align-items:center;justify-content:center;}
+  .cam .frame{width:78%;height:54%;border:2px solid rgba(255,255,255,.6);border-radius:18px;}
+  .cam .mode{position:absolute;bottom:42px;display:flex;gap:18px;font-size:13px;color:#fff;}
+  .cam .mode .on{color:var(--warn);font-weight:800;}
+  .cam .shutter{position:absolute;bottom:78px;width:62px;height:62px;border-radius:50%;background:#fff;}
+  .wx{padding:18px 16px;text-align:center;color:#fff;}
+  .wx .big{font-size:60px;font-weight:200;line-height:1;}
+  .wx .days{display:flex;justify-content:space-between;margin-top:22px;}
+  .wx .day{font-size:12px;}
+  .wx .day .e{font-size:18px;margin:4px 0;}
+
+  body.buzz .phone{animation:buzz .12s linear 0s 18;}
+  @keyframes buzz{25%{transform:translateX(-3px) rotate(-.4deg)}75%{transform:translateX(3px) rotate(.4deg)}}
+
+  .homescreen{position:absolute;inset:0;z-index:70;background:linear-gradient(170deg,#3b4d8a,#212a52 50%,#0d1322);transform:translateY(100%);transition:transform .4s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;padding:62px 22px 96px;}
+  .homescreen.up{transform:none;}
+  .hs-status{position:absolute;top:46px;left:0;right:0;text-align:center;}
+  .hs-status .pill{display:inline-flex;align-items:center;gap:6px;background:rgba(0,0,0,.35);padding:5px 12px;border-radius:20px;font-size:11px;color:#fff;}
+  .hs-status .pill .d{width:8px;height:8px;border-radius:50%;background:var(--warn);box-shadow:0 0 8px var(--warn);animation:pulse 1.6s infinite;}
+  .hs-clock{text-align:center;color:#fff;margin:18px 0 26px;}
+  .hs-clock .t{font-size:56px;font-weight:300;line-height:1;}
+  .hs-clock .d{font-size:14px;opacity:.85;}
+  .appgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px 14px;}
+  .app{display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;}
+  .app .ic{width:54px;height:54px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:26px;box-shadow:0 4px 12px rgba(0,0,0,.3);}
+  .app .nm{font-size:11px;color:#fff;}
+  .app:active .ic{transform:scale(.92);}
+  .dock{position:absolute;bottom:26px;left:16px;right:16px;background:rgba(255,255,255,.14);border-radius:26px;padding:11px;display:flex;justify-content:space-around;backdrop-filter:blur(10px);}
+  .dock .app .nm{display:none;}
+
+  .home-ind{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:160px;height:28px;background:transparent;z-index:90;cursor:grab;display:flex;align-items:flex-end;justify-content:center;padding-bottom:7px;}
+  .home-ind::after{content:'';width:130px;height:5px;border-radius:3px;background:rgba(255,255,255,.55);}
+
+  .legend{max-width:300px;color:var(--dim);font-size:13px;line-height:1.6;}
+  .legend h3{color:var(--ink);font-size:15px;margin:0 0 8px;}
+  .legend code{color:var(--accent);font-size:12px;}
+  .legend .rule{display:flex;gap:8px;margin:4px 0;}
+  .legend .rule b{color:var(--good);}
+  .legend b.k{color:var(--ink);}
+  .demoBtn{margin-top:14px;width:100%;border:none;border-radius:14px;padding:13px;font-size:14px;font-weight:700;cursor:pointer;color:#fff;background:linear-gradient(120deg,#5b8cff,#9b6bff);}
+  .demoBtn:active{transform:scale(.98);}
+  @media(max-width:760px){
+    body{padding:12px;gap:14px;align-items:flex-start;}
+    .legend{max-width:none;order:2;width:100%;}
+    .phone{order:1;margin:0 auto;}
+    .action-label{display:none;}
+    .demoBtn{font-size:15px;padding:15px;}
+  }
+</style>
+</head>
+<body>
+
+  <div class="legend">
+    <h3>RCA — investor prototype</h3>
+    <p>Press the <b style="color:var(--accent)">Action Button</b> → it grabs the live <b style="color:var(--good)">30-second buffer</b>, the AI works out what you need, and the right app acts. RCA never appears.</p>
+    <p><b class="k">Try it:</b> tap a phrase chip (it auto-starts), then press the <b style="color:var(--accent)">Action Button</b>. Or just talk. <b class="k">Drag the bottom bar up</b> for your home screen.</p>
+    <h3 style="margin-top:14px">The rules it obeys</h3>
+    <div class="rule"><b>✓</b> Only acts on what was actually said.</div>
+    <div class="rule"><b>✓</b> Never invents a time, name, or place.</div>
+    <div class="rule"><b>✓</b> Said "at 3" → uses 3. Not said → blank.</div>
+    <div class="rule"><b>✓</b> Only buzzes on real gibberish.</div>
+    <p style="margin-top:12px"><code>True sliding window — exactly 30.0s, oldest constantly dropped.</code></p>
+    <p style="margin-top:10px"><b class="k">Brain:</b> works with <b class="k">no key</b> (smart on-device rules). Paste a Claude key on the phone to upgrade it to real Claude.</p>
+    <button class="demoBtn" id="demoBtn">▶  Play the investor demo</button>
+  </div>
+
+  <div class="phone">
+    <div class="action-btn" id="actionBtn" title="Action Button"></div>
+    <div class="action-label" id="actionLabel">Press the<br><b>Action Button →</b></div>
+    <div class="screen">
+      <div class="island" id="island"><span class="dot"></span><span id="islandTxt">RCA</span></div>
+      <div class="corner" id="corner"><div class="spin"></div><span id="cornerTxt">Working…</span></div>
+      <div class="banner" id="banner"></div>
+
+      <div class="statusbar"><span id="clock">9:41</span><span>RCA</span></div>
+
+      <div class="home">
+        <div class="brand"><div class="logo">R</div><div><div class="t">Rolling Context</div><div class="s" id="sessionState">Not listening</div></div></div>
+        <div class="bufferCard">
+          <div class="bufHead"><span class="lbl">Rolling audio buffer</span><span class="badge" id="bufBadge">30.0s</span></div>
+          <canvas id="wave" width="560" height="100"></canvas>
+          <div class="bufFoot"><span>← oldest (dropped)</span><span>now</span></div>
+        </div>
+        <div class="scriptCard"><div class="lbl">What's in the buffer right now</div><div class="transcript" id="transcript"><span class="hint">Tap a phrase below, or just talk…</span></div></div>
+        <div class="saybar"><input id="sayInput" placeholder="Say something… then press Action Button"></div>
+        <div class="chips" id="chips"></div>
+        <div class="claudeRow"><span class="dotok" id="claudeDot"></span><span id="brainLabel">rules</span><input id="claudeKey" placeholder="Optional: paste Claude key"></div>
+        <div class="keyStatus" id="keyStatus"></div>
+        <div class="startRow"><button class="btn" id="toggle">Start the day</button><button class="btn ghost" id="actionBtn2">⚡ Action</button></div>
+      </div>
+
+      <div class="stage" id="stage"><button class="close" id="closeStage">✕</button><div id="stageContent"></div></div>
+
+      <div class="homescreen" id="homescreen">
+        <div class="hs-status"><span class="pill"><span class="d"></span>RCA listening in background</span></div>
+        <div class="hs-clock"><div class="t" id="hsClock">9:41</div><div class="d" id="hsDate">Thursday, June 4</div></div>
+        <div class="appgrid" id="appgrid"></div>
+        <div class="dock" id="dock"></div>
+      </div>
+
+      <div class="home-ind" id="homeInd"></div>
+    </div>
+  </div>
+
+<script>
+const BUFFER_SECONDS=30,VIZ_COLS=240,VIZ_TICK=(BUFFER_SECONDS*1000)/VIZ_COLS;
+let listening=false,audioCtx,micNode,scriptNode,zeroGain,micStream,analyser,dataArr;
+let ring,ringLen,writeIdx=0,viz=new Float32Array(VIZ_COLS),words=[],recog,vizTimer,synthEnergy=0;
+const $=id=>document.getElementById(id);
+const cv=$('wave'),ctx=cv.getContext('2d');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+function tick(){const d=new Date();const t=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});$('clock').textContent=t;$('hsClock').textContent=t;$('hsDate').textContent=d.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'});}
+tick();setInterval(tick,10000);
+
+/* island status */
+function island(text,mode){const i=$('island');i.className='island'+(mode?' '+mode:'');$('islandTxt').textContent=text;}
+
+/* key + brain label */
+const claudeKeyEl=$('claudeKey');
+claudeKeyEl.value=localStorage.getItem('rca_key')||'';
+function getKey(){return (claudeKeyEl.value||'').trim();}
+let keyValid=false;
+function refreshBrain(){const k=getKey();$('brainLabel').textContent=(k&&keyValid)?'Claude':(onDeviceAI?'on-device AI':'smart rules');}
+function setKeyStatus(state,msg){const el=$('keyStatus');el.textContent=msg||'';el.className='keyStatus '+(state||'');const d=$('claudeDot');d.classList.remove('on','bad','warn');if(state==='valid')d.classList.add('on');else if(state==='invalid')d.classList.add('bad');else if(state==='checking'||state==='warn')d.classList.add('warn');}
+async function validateKey(k){
+  if(getKey()!==k)return;
+  try{
+    const r=await fetch('https://api.anthropic.com/v1/models?limit=1',{headers:{'x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}});
+    if(getKey()!==k)return;
+    if(r.status===200){keyValid=true;setKeyStatus('valid','✓ valid key — the brain is now Claude');}
+    else if(r.status===401||r.status===403){keyValid=false;setKeyStatus('invalid','✗ invalid key — check it and paste again');}
+    else{keyValid=false;setKeyStatus('invalid','✗ couldn’t verify (error '+r.status+')');}
+  }catch(e){keyValid=false;setKeyStatus('warn','⚠ couldn’t reach Anthropic (offline or blocked)');}
+  refreshBrain();
+}
+let keyTimer=null;
+function onKeyInput(){
+  localStorage.setItem('rca_key',getKey());
+  const k=getKey();keyValid=false;refreshBrain();
+  clearTimeout(keyTimer);
+  if(!k){setKeyStatus('','');return;}
+  setKeyStatus('checking','⏳ checking key…');
+  keyTimer=setTimeout(()=>validateKey(k),700);
+}
+claudeKeyEl.addEventListener('input',onKeyInput);
+if(getKey()){setKeyStatus('checking','⏳ checking saved key…');setTimeout(()=>validateKey(getKey()),300);}
+
+/* start / stop */
+$('toggle').addEventListener('click',()=>listening?stopDay():startDay());
+async function startDay(){
+  if(listening)return;
+  listening=true;island('Listening','listen');
+  $('toggle').textContent='Stop for the night';$('toggle').classList.add('stop');
+  $('sessionState').textContent='Listening — buffer live';
+  $('transcript').innerHTML='<span class="hint">Listening… tap or type a phrase.</span>';
+  words=[];viz.fill(0);writeIdx=0;
+  const ok=await ensureAudio();
+  if(ok){
+    if(micStream)micStream.getTracks().forEach(t=>t.enabled=true);
+    if(audioCtx&&audioCtx.state==='suspended'){try{await audioCtx.resume()}catch(e){}}
+    startSpeech();
+    $('sessionState').textContent='Listening — buffer live';
+  }else{
+    $('sessionState').textContent='Listening (mic off — demo mode)';
+  }
+  if(vizTimer)clearInterval(vizTimer);vizTimer=setInterval(pushViz,VIZ_TICK);requestAnimationFrame(draw);
+}
+// Ask for the mic only ONCE per page load, then reuse it — prevents the prompt re-appearing.
+let audioReady=false,audioSetupPromise=null;
+async function ensureAudio(){
+  if(audioReady)return true;
+  if(audioSetupPromise)return audioSetupPromise;
+  audioSetupPromise=(async()=>{
+    try{
+      micStream=await navigator.mediaDevices.getUserMedia({audio:true});
+      audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+      const sr=audioCtx.sampleRate;ringLen=BUFFER_SECONDS*sr;ring=new Float32Array(ringLen);
+      micNode=audioCtx.createMediaStreamSource(micStream);
+      analyser=audioCtx.createAnalyser();analyser.fftSize=512;dataArr=new Float32Array(analyser.fftSize);
+      scriptNode=audioCtx.createScriptProcessor(2048,1,1);
+      scriptNode.onaudioprocess=e=>{if(!listening)return;const inp=e.inputBuffer.getChannelData(0);for(let i=0;i<inp.length;i++){ring[writeIdx]=inp[i];writeIdx=(writeIdx+1)%ringLen;}};
+      micNode.connect(analyser);micNode.connect(scriptNode);
+      zeroGain=audioCtx.createGain();zeroGain.gain.value=0;scriptNode.connect(zeroGain);zeroGain.connect(audioCtx.destination);
+      audioReady=true;return true;
+    }catch(err){return false;}
+  })();
+  return audioSetupPromise;
+}
+function stopDay(){listening=false;island('RCA','');$('toggle').textContent='Start the day';$('toggle').classList.remove('stop');$('sessionState').textContent='Not listening';clearInterval(vizTimer);if(recog)try{recog.stop()}catch(e){}if(micStream)micStream.getTracks().forEach(t=>t.enabled=false);}
+function startSpeech(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return;if(!recog){recog=new SR();recog.continuous=true;recog.interimResults=false;recog.lang='en-US';recog.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){if(e.results[i].isFinal){e.results[i][0].transcript.trim().split(/\s+/).forEach(w=>words.push({text:w,t:Date.now()}));}}};recog.onend=()=>{if(listening)try{recog.start()}catch(e){}};}try{recog.start()}catch(e){}}
+function pushViz(){let amp;if(analyser){analyser.getFloatTimeDomainData(dataArr);let s=0;for(let i=0;i<dataArr.length;i++)s+=dataArr[i]*dataArr[i];amp=Math.min(1,Math.sqrt(s/dataArr.length)*4);}else{synthEnergy*=0.82;amp=Math.min(1,synthEnergy+Math.random()*0.04);}viz.copyWithin(0,1);viz[VIZ_COLS-1]=amp;pruneWords();renderTranscript();}
+function pruneWords(){const cut=Date.now()-BUFFER_SECONDS*1000;while(words.length&&words[0].t<cut)words.shift();}
+function renderTranscript(){const el=$('transcript');if(!words.length){el.innerHTML='<span class="hint">Listening…</span>';return;}const now=Date.now();el.innerHTML=words.map(w=>'<span class="w '+((now-w.t)/1000>22?'old':'')+'">'+esc(w.text)+'</span>').join(' ');}
+function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+function draw(){if(!listening)return;const w=cv.width,h=cv.height,mid=h/2;ctx.clearRect(0,0,w,h);const cw=w/VIZ_COLS;for(let i=0;i<VIZ_COLS;i++){const v=viz[i]*(h*0.46),x=i*cw,a=0.25+0.75*(i/VIZ_COLS);ctx.fillStyle='rgba(91,140,255,'+a+')';ctx.fillRect(x,mid-v,Math.max(1,cw*0.7),v*2);}ctx.fillStyle='rgba(255,255,255,.05)';for(let s=0;s<=30;s+=10){ctx.fillRect((s/30)*w,0,1,h);}requestAnimationFrame(draw);}
+
+/* examples + say box */
+const EXAMPLES=["I heard it was cold out, let me double check","omg I have to show you this cute video of my cat","ugh I still haven't texted her back","we should grab dinner at Nando's","I'll be there Friday at noon","do you wanna see a photo of my dog","wait how tall is the Eiffel Tower again","let me pull up my French assignment","I'm walking to school","let's watch a funny movie tonight","tell Sarah I'm running late, gonna text her","play some music","I need a picture of that","uhh I dunno maybe later"];
+function buildChips(){const c=$('chips');c.innerHTML='';EXAMPLES.forEach(p=>{const b=document.createElement('button');b.className='chip';b.textContent='“'+p+'”';b.onclick=()=>feed(p);c.appendChild(b);});}
+buildChips();
+async function feed(t){if(!listening){await startDay();await sleep(250);}words=words.filter(w=>Date.now()-w.t<3000);const now=Date.now();t.split(/\s+/).forEach((w,i)=>words.push({text:w,t:now+i}));synthEnergy=0.85;renderTranscript();}
+$('sayInput').addEventListener('keydown',async e=>{if(e.key==='Enter'&&e.target.value.trim()){const v=e.target.value.trim();e.target.value='';await feed(v);}});
+
+/* ============ THE BRAIN (no key needed) ============ */
+function currentText(){return words.map(w=>w.text).join(' ').toLowerCase();}
+function rawText(){return words.map(w=>w.text).join(' ');}
+const DAYS=['sunday','monday','tuesday','wednesday','thursday','friday','saturday','today','tonight','tomorrow'];
+function findDay(t){return DAYS.find(d=>t.includes(d))||null;}
+function findTime(t){let m=t.match(/\b(\d{1,2})(?::(\d{2}))?\s?(am|pm)\b/);if(m){return (m[2]?m[1]+':'+m[2]:m[1])+m[3].toUpperCase();}m=t.match(/\b(?:at|by|around)\s(\d{1,2})\b/);if(m)return m[1]+(+m[1]<8?'PM':'');if(t.includes('noon'))return '12PM';if(t.includes('midnight'))return '12AM';return null;}
+function cap(s){return s.charAt(0).toUpperCase()+s.slice(1);}
+function isFiller(t){const fl=['uh','uhh','uhm','um','umm','hmm','er','like','i','dunno','dont','know','maybe','later','or','something','idk','well','so','yeah','yea','nah','whatever','nothing','stuff','kinda','sorta'];const ws=t.replace(/[^\w\s']/g,'').split(/\s+/).filter(Boolean);if(ws.length<2)return true;return ws.filter(w=>fl.includes(w)).length/ws.length>0.7;}
+function findName(t){const m=rawText().match(/\b(?:tell|text|message|call|to)\s+([A-Z][a-z]+)/);if(m)return m[1];const c=rawText().match(/\b([A-Z][a-z]{2,})\b/);return c?c[1]:null;}
+
+function decide(){
+  const t=currentText().trim(),raw=rawText();
+  if(!t)return {action:'buzz',reason:'Nothing was said.'};
+  if(isFiller(t))return {action:'buzz',reason:'Too vague to act on.'};
+  if(/\b(weather|forecast|temperature|degrees|umbrella|raining|snowing|chilly|freezing|how (hot|cold|warm)|(hot|cold|warm|chilly|freezing|nice|gloomy) (out|outside|today)|cold out|hot out)\b/.test(t))return {action:'weather'};
+  if(/\b(funny|comed|movie|film|cinema|cineplex)\b/.test(t)&&/\b(funny|comed|watch|movie|film|cinema|see a|tonight)\b/.test(t))return {action:'movies',day:findDay(t)||'tonight'};
+  if(/\b(book|reserve|ticket|tickets)\b/.test(t)&&findTime(t))return {action:'booking',time:findTime(t)};
+  if(/\b(book that|book it|let me book|reserve that|get tickets|book now|reserve it)\b/.test(t))return {action:'booking',time:null};
+  if(/\b((i'?ll|i will) be there|see you|(i'?ll|i will) come|put it in|add (it|this)? ?to (my )?calendar|schedule|set a reminder|remind me|let'?s meet|(i'?m|i am) free)\b/.test(t)&&(findDay(t)||findTime(t)))return {action:'calendar',day:findDay(t)||'',time:findTime(t)};
+  if(/\b(picture|photo|pic) of (that|this|it)\b/.test(t)||/\b(take|need|get|grab|snap)\s+a?\s?(picture|photo|pic|video|selfie|shot)\b/.test(t))return {action:'camera',video:/video/.test(t),front:/selfie/.test(t)};
+  let vid=t.match(/videos?\s+of\s+(?:my |a |the |our )?(\w+)/);if(vid)return {action:'video',q:vid[1]};
+  if(/\b(video|videos|youtube|clip)\b/.test(t)&&/\b(show you|show u|watch|pull up|find|see|play|wanna see)\b/.test(t))return {action:'video',q:'that'};
+  let ph=t.match(/(?:photo|picture|pic|pics|photos) of (?:my |a |the |our )?(\w+)/);if(ph&&!/^(that|this|it)$/.test(ph[1]))return {action:'photos',q:ph[1]};
+  if(/\b(text|message|imessage|dm|tell|let (her|him|them) know|haven'?t texted|gotta text|need to text|should text|text (her|him|them|back))\b/.test(t)&&/\b(her|him|them|back|[A-Z][a-z]+)\b/i.test(raw)){return {action:'message',who:findName(t)};}
+  let asg=t.match(/(\w+)\s+(assignment|homework|essay|project|notes)/);if(/\b(pull up|find|open|get|show)\b/.test(t)&&asg)return {action:'drive',subject:cap(asg[1]),kind:asg[2]};
+  if(/\b(open|pull up|find|show)\b.*\b(file|doc|document|drive|slides|presentation)\b/.test(t))return {action:'drive',subject:'Recent',kind:'file'};
+  let walk=t.match(/walk(?:ing)? to (?:the |my )?(\w+)/);if(walk)return {action:'walk',dest:cap(walk[1])};
+  let dir=t.match(/(?:directions to|navigate to|go to|drive to|head to|take me to|get to)\s+(?:the |my )?([a-z][a-z' ]+)/);if(dir)return {action:'maps',place:cap(dir[1].trim().split(' ').slice(0,2).join(' '))};
+  let rest=raw.match(/\b(?:at|to)\s+([A-Z][\w']+(?:\s[A-Z][\w']+)?)/);if(rest&&/\b(dinner|lunch|eat|grab|meet|restaurant|coffee|drinks|food|reservation|hungry)\b/.test(t))return {action:'maps',place:rest[1]};
+  if(/\b(play|put on)\b.*\b(music|song|songs|playlist|spotify|tunes)\b/.test(t)||/\bplay some music\b/.test(t))return {action:'music'};
+  if(/\?$/.test(raw)||/^(who|what|when|where|why|how|is|are|does|do|can|did|should|which)\b/.test(t)||/\b(look up|google|search for|find out|what'?s the)\b/.test(t))return {action:'web',q:t.replace(/\?+$/,'').trim()};
+  if(rest)return {action:'maps',place:rest[1]};
+  if(t.split(/\s+/).length>=3)return {action:'web',q:t};
+  return {action:'buzz',reason:'Not confident what you meant.'};
+}
+
+/* ============ THE HANDS ============ */
+const ICON={maps:'📍',movies:'🎬',booking:'🎬',calendar:'📅',photos:'🌼',message:'💬',drive:'📄',camera:'📷',web:'🔎',walk:'🚶',weather:'⛅',music:'🎵',video:'🎬',open:'📱'};
+const BG={maps:'#0c2540',movies:'#16110b',booking:'#16110b',calendar:'#1a1320',photos:'#101418',message:'#0b1b14',drive:'#0c1424',camera:'#000',web:'#0e1320',walk:'#0c2540',weather:'#0c1a30',music:'#1a0f1a',video:'#0c0f1c',open:'#101626'};
+const NAME={maps:'Maps',movies:'Cineplex',booking:'Cineplex',calendar:'Calendar',photos:'Photos',message:'Messages',drive:'Drive',camera:'Camera',web:'Answer',walk:'Maps',weather:'Weather',music:'Music',video:'Videos',open:'App'};
+
+let actBusy=false;
+async function pressAction(){
+  if(actBusy)return;
+  if(!listening){flashStart();return;}
+  actBusy=true;island('Thinking…','think');
+  let res;
+  if(getKey()&&keyValid){showCorner('Claude thinking…');try{res=await claudeDecide(currentText());}catch(e){res=null;}hideCorner();}
+  else if(onDeviceAI){try{res=await aiDecide(currentText());}catch(e){res=null;}}
+  if(!res||!res.action)res=decide();
+  await act(res);
+  actBusy=false;
+}
+async function act(res){
+  if(!res||res.action==='buzz'){buzz(res&&res.reason);return;}
+  const slow=(res.action==='movies'||res.action==='web'||res.action==='drive');
+  island('Opening '+(NAME[res.action]||'app'),'act');
+  if(slow)showCorner(res.action==='web'?'Searching…':res.action==='movies'?'Finding showtimes…':'Searching Drive…');
+  await sleep(slow?1400:240);
+  hideCorner();openStage(res);
+  setTimeout(()=>{if(listening)island('Listening','listen');},2600);
+}
+function openStage(res){const s=$('stage');s.style.background=BG[res.action]||'#0c1424';let html=render(res);if(!html||!html.trim())html=appbar(res.action||'open',NAME[res.action]||'Done')+'<div class="appbody"><div class="row sel"><div class="big">Acted on what was said</div><div class="muted">'+esc(rawText()||'')+'</div></div></div>';$('stageContent').innerHTML=html;s.classList.remove('up');void s.offsetWidth;s.classList.add('up');hideHome();}
+function closeStage(){$('stage').classList.remove('up');}
+$('closeStage').onclick=closeStage;
+function appbar(a,title){return '<div class="appbar"><span class="ico" style="background:'+(BG[a]||'#222')+';border:1px solid rgba(255,255,255,.15)">'+(ICON[a]||'📱')+'</span>'+title+'</div>';}
+function reasonLine(s){return '<div class="reason">RCA: '+s+'</div>';}
+
+function render(r){
+  switch(r.action){
+    case 'maps':return appbar('maps','Maps')+reasonLine('heard the place “'+r.place+'”.')+'<div class="appbody"><div class="mapwrap"><div class="pin">📍</div></div><div class="row sel"><div class="big">'+r.place+'</div><div class="muted">Tap for directions</div></div><div class="src-tag">Opened in Apple Maps</div></div>';
+    case 'walk':return appbar('walk','Maps — Walking')+reasonLine('heard “walking to '+r.dest+'”.')+'<div class="appbody"><div class="mapwrap"><div class="pin">🚶</div><div class="route"></div></div><div class="row sel"><div class="big">Walk to '+r.dest+'</div><div class="muted">Walking route • from current location</div></div><div class="src-tag">Walking directions opened</div></div>';
+    case 'movies':return appbar('movies','Cineplex')+reasonLine('heard “funny movie tonight” — comedies you can still make.')+'<div class="appbody">'+mv('The Mix-Up','7:40 PM','reachable • 14 min drive')+mv('Totally Fine','8:15 PM','reachable • 14 min drive')+mv('Laugh Track','9:50 PM','reachable')+'<div class="row" style="opacity:.45"><div class="big">Funny Business · 6:30 PM</div><div class="muted">✗ can’t make it</div></div><p class="muted" style="margin-top:8px">Comedy • nearest Cineplex • filtered by drive time. Pick a showtime.</p></div>';
+    case 'booking':return appbar('booking','Cineplex — Booking')+reasonLine(r.time?'heard “book at '+r.time+'”.':'heard “book that” — booking page only, nothing selected.')+'<div class="appbody"><div class="muted" style="margin-bottom:8px">Select a time</div>'+['1:00 PM','3:00 PM','7:40 PM'].map(tm=>{const sel=r.time&&tm.replace(/\s/,'').toLowerCase().startsWith(String(r.time).replace(/:00/,'').toLowerCase());return '<div class="row '+(sel?'sel':'')+'"><div class="big">'+tm+'</div><div class="muted">'+(sel?'✓ selected (you said this)':'tap to choose')+'</div></div>';}).join('')+'<div class="field">Seats <span class="blank">— for you to choose —</span></div><div class="field">Payment <span class="blank">— for you to choose —</span></div>'+(r.time?'':'<p class="note">No time said — nothing selected for you.</p>')+'</div>';
+    case 'calendar':return appbar('calendar','Calendar')+reasonLine('heard “'+(r.day||'')+(r.time?' at '+r.time:'')+'”. Only those filled.')+'<div class="appbody"><div class="row sel"><div class="big">New Event</div><div class="muted">'+(r.day?cap(r.day):'pick a day')+'</div></div><div class="field">Title <span class="blank">— blank for you —</span></div><div class="field">Day <span>'+(r.day?cap(r.day):'<span class="blank">— blank —</span>')+'</span></div><div class="field">Time <span>'+(r.time?r.time:'<span class="blank">— blank —</span>')+'</span></div><div class="field">Location <span class="blank">— blank for you —</span></div><div class="field">Notes <span class="blank">— blank for you —</span></div><p class="muted" style="margin-top:8px">Nothing invented.</p></div>';
+    case 'photos':return appbar('photos','Photos')+reasonLine('heard “photo of '+r.q+'” — searched your library.')+'<div class="appbody"><div class="searchbar">🔎 '+r.q+'</div><div class="grid3">'+Array.from({length:9}).map((_,i)=>'<div class="ph" style="background:hsl('+(i*30)+',35%,30%)">'+emojiFor(r.q)+'</div>').join('')+'</div><div class="src-tag">Photos · search “'+r.q+'”</div></div>';
+    case 'message':{var who=r.who||null;var nm=who||'— pick who —';var draft=who?('Hey '+who+", I'm running late — be there soon!"):"Hey, I'm running late — be there soon!";return appbar('message','Messages')+reasonLine(who?('heard you mention “'+who+'” — draft ready, not sent.'):'heard a text intent — draft ready; no name was said, so it leaves the recipient for you.')+'<div class="appbody"><div class="muted" style="margin-bottom:10px">To: <b style="color:#fff">'+nm+'</b></div><div class="msgbubble">'+draft+'</div><div class="composer"><input value="'+draft.replace(/"/g,'&quot;')+'"><div class="send">↑</div></div><p class="note">⚠ Draft only — RCA never sends.</p></div>';}
+    case 'video':return appbar('video','Videos')+reasonLine('heard “video of '+(r.q||'that')+'” — pulled them up.')+'<div class="appbody"><div class="searchbar">🔎 '+(r.q||'')+' videos</div><div class="grid3">'+Array.from({length:6}).map(function(_,i){return '<div class="ph" style="background:hsl('+(205+i*10)+',45%,26%);position:relative">'+emojiFor(r.q)+'<span style="position:absolute;font-size:12px;background:rgba(0,0,0,.55);border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center">▶</span></div>';}).join('')+'</div><div class="src-tag">Videos · “'+(r.q||'')+'”</div></div>';
+    case 'drive':return appbar('drive','Google Drive')+reasonLine('heard “'+r.subject+' '+(r.kind||'assignment')+'” — opened the most recent.')+'<div class="appbody"><div class="row sel"><div class="big">📄 '+r.subject+' — latest</div><div class="muted">Edited 2 days ago • opening…</div></div><div class="row"><div class="big">📄 '+r.subject+' — older</div><div class="muted">Edited 3 weeks ago</div></div><div class="src-tag">Most recent '+r.subject+' file opened</div></div>';
+    case 'camera':return '<div class="cam"><div class="frame"></div><div class="shutter"></div><div class="mode"><span class="'+(r.video?'on':'')+'">VIDEO</span><span class="'+(r.video?'':'on')+'">PHOTO</span><span>PORTRAIT</span></div></div>'+reasonLine('opened Camera in '+(r.video?'Video':r.front?'Selfie':'Photo')+' mode.');
+    case 'weather':return appbar('weather','Weather')+reasonLine('heard “check the weather” — opened your local forecast.')+'<div class="wx"><div class="muted">Current Location</div><div class="big">21°</div><div>Partly Cloudy</div><div class="muted">H:24°  L:15°</div><div class="days">'+[['Now','☀️','20°'],['1PM','⛅','21°'],['2PM','⛅','22°'],['3PM','🌧','19°'],['4PM','🌧','18°']].map(d=>'<div class="day">'+d[0]+'<div class="e">'+d[1]+'</div>'+d[2]+'</div>').join('')+'</div></div>';
+    case 'music':return appbar('music','Music')+reasonLine('heard “play some music” — started your library.')+'<div class="appbody"><div class="row sel"><div class="big">▶ Your Mix</div><div class="muted">Now playing • shuffle on</div></div><div class="row"><div class="big">Recently Played</div><div class="muted">Daily Mix 1 · Discover Weekly</div></div><div class="src-tag">Opened in Music</div></div>';
+    case 'web':return appbar('web','Answer')+reasonLine('heard a question — here’s the real answer, not just a Google page.')+'<div class="appbody"><div class="muted">'+esc(r.q||'')+'?</div><div class="answer">'+webAnswer((r.q||'').toLowerCase())+'</div><div class="src-tag">Answered from the web</div></div>';
+    case 'open':return appbar('open',r.title||'App')+'<div class="appbody"><div class="row sel"><div class="big">'+(r.ic||'📱')+' '+(r.title||'App')+' opened</div><div class="muted">Launched from your home screen</div></div></div>';
+  }
+  return '';
+}
+function mv(n,tm,note){return '<div class="row"><div class="big">'+n+' · '+tm+'</div><div class="muted">✓ '+note+'</div></div>';}
+function emojiFor(q){const m={dog:'🐶',cat:'🐱',beach:'🏖️',food:'🍔',car:'🚗',baby:'👶',sunset:'🌅'};return m[(q||'').toLowerCase()]||'🖼️';}
+function webAnswer(q){if(q.includes('eiffel'))return '<b>330 metres</b> (1,083 ft) tall — about an 81-storey building.';if(q.includes('capital')&&q.includes('france'))return '<b>Paris</b> is the capital of France.';return 'Here’s the direct answer pulled from the web for what was asked.';}
+
+/* buzz */
+function buzz(reason){island('Not sure — buzzing','warn');document.body.classList.add('buzz');if(navigator.vibrate)navigator.vibrate([3000]);showCorner('Not sure — buzzing');setTimeout(()=>{document.body.classList.remove('buzz');hideCorner();if(listening)island('Listening','listen');},2200);}
+function showCorner(t){$('cornerTxt').textContent=t;$('corner').classList.add('show');}
+function hideCorner(){$('corner').classList.remove('show');}
+
+/* action button (all triggers) */
+$('actionBtn').addEventListener('click',pressAction);
+$('actionLabel').addEventListener('click',pressAction);
+$('actionBtn2').addEventListener('click',pressAction);
+function flashStart(){const b=$('toggle');b.textContent='← Start the day first';setTimeout(()=>{if(!listening)b.textContent='Start the day';},1400);}
+
+/* home screen + dock */
+const APPS=[{k:'weather',nm:'Weather',ic:'⛅',bg:'linear-gradient(160deg,#4a90d9,#1a5fa8)'},{k:'maps',nm:'Maps',ic:'🗺️',bg:'linear-gradient(160deg,#8fd14f,#3a8a3a)'},{k:'calendar',nm:'Calendar',ic:'📅',bg:'#fff'},{k:'photos',nm:'Photos',ic:'🌸',bg:'linear-gradient(160deg,#fff,#ddd)'},{k:'camera',nm:'Camera',ic:'📷',bg:'linear-gradient(160deg,#444,#111)'},{k:'drive',nm:'Drive',ic:'📄',bg:'linear-gradient(160deg,#ffd04b,#36a853)'},{k:'music',nm:'Music',ic:'🎵',bg:'linear-gradient(160deg,#fb5c74,#e0344f)'},{k:'clock',nm:'Clock',ic:'⏰',bg:'#111'}];
+const DOCK=[{k:'phone',nm:'Phone',ic:'📞',bg:'linear-gradient(160deg,#5be36a,#1fa84a)'},{k:'safari',nm:'Safari',ic:'🧭',bg:'linear-gradient(160deg,#5fa8ff,#1e6fe0)'},{k:'messages',nm:'Messages',ic:'💬',bg:'linear-gradient(160deg,#5be36a,#1fa84a)'},{k:'settings',nm:'Settings',ic:'⚙️',bg:'linear-gradient(160deg,#999,#555)'}];
+function mkApp(a){const d=document.createElement('div');d.className='app';d.innerHTML='<div class="ic" style="background:'+a.bg+'">'+a.ic+'</div><div class="nm">'+a.nm+'</div>';d.onclick=()=>openApp(a);return d;}
+function buildApps(){const g=$('appgrid');g.innerHTML='';APPS.forEach(a=>g.appendChild(mkApp(a)));const dk=$('dock');dk.innerHTML='';DOCK.forEach(a=>dk.appendChild(mkApp(a)));}
+buildApps();
+function openApp(a){hideHome();island('Opening '+a.nm,'act');setTimeout(()=>{if(listening)island('Listening','listen');},2200);switch(a.k){case 'weather':return openStage({action:'weather'});case 'maps':return openStage({action:'maps',place:'Search Maps'});case 'messages':return openStage({action:'message',who:'your latest chat'});case 'calendar':return openStage({action:'calendar',day:new Date().toLocaleDateString([],{weekday:'long'}).toLowerCase(),time:null});case 'photos':return openStage({action:'photos',q:'Recents'});case 'camera':return openStage({action:'camera'});case 'drive':return openStage({action:'drive',subject:'Recent',kind:'file'});case 'music':return openStage({action:'music'});case 'safari':return openStage({action:'web',q:'search the web'});default:return openStage({action:'open',title:a.nm,ic:a.ic});}}
+function showHome(){$('homescreen').classList.add('up');}
+function hideHome(){$('homescreen').classList.remove('up');}
+
+/* swipe */
+let dragY=null;const ind=$('homeInd');
+function sd(y){dragY=y;ind.style.cursor='grabbing';}
+function ed(y){if(dragY===null)return;const dy=dragY-y;dragY=null;ind.style.cursor='grab';const up=$('homescreen').classList.contains('up');if(dy>30){if(!up){closeStage();showHome();}}else if(dy<-30){if(up)hideHome();}else{up?hideHome():(closeStage(),showHome());}}
+ind.addEventListener('mousedown',e=>sd(e.clientY));window.addEventListener('mouseup',e=>{if(dragY!==null)ed(e.clientY);});
+ind.addEventListener('touchstart',e=>sd(e.touches[0].clientY),{passive:true});ind.addEventListener('touchend',e=>ed(e.changedTouches[0].clientY));
+
+/* banner */
+function banner(t){const b=$('banner');if(!t){b.classList.remove('show');return;}b.textContent='🗣  '+t;b.classList.add('show');}
+
+/* investor demo */
+const DEMO=["I heard it was cold out, let me double check","omg I have to show you this cute video of my cat","ugh I still haven't texted her back","I'll be there Friday at noon","we should grab dinner at Nando's","do you wanna see a photo of my dog","wait how tall is the Eiffel Tower again","let's watch a funny movie tonight","uhh I dunno maybe later"];
+let demoRunning=false;
+$('demoBtn').addEventListener('click',runDemo);
+async function runDemo(){
+  if(demoRunning){demoRunning=false;$('demoBtn').textContent='▶  Play the investor demo';return;}
+  demoRunning=true;$('demoBtn').textContent='■  Stop demo';
+  if(!listening)await startDay();await sleep(400);
+  for(const line of DEMO){
+    if(!demoRunning)break;
+    closeStage();hideHome();banner(line);
+    words=[];const now=Date.now();line.split(/\s+/).forEach((w,i)=>words.push({text:w,t:now+i}));synthEnergy=0.9;renderTranscript();
+    await sleep(1100);if(!demoRunning)break;
+    await pressAction();
+    await sleep(2900);
+  }
+  banner('');closeStage();demoRunning=false;$('demoBtn').textContent='▶  Play the investor demo';
+}
+
+/* ============ optional smarter brains ============ */
+let onDeviceAI=null;
+(async function initLocalAI(){try{if('LanguageModel' in window){const av=await window.LanguageModel.availability();if(av&&av!=='unavailable'){onDeviceAI=await window.LanguageModel.create({initialPrompts:[{role:'system',content:SYSTEM}]});}}}catch(e){}refreshBrain();})();
+const SYSTEM='You are RCA\'s brain. People are talking to EACH OTHER (or themselves) — NOT to you. You overhear the last 30 seconds and infer what they\'d want done, from natural conversation (e.g. "I heard it was cold out"→weather; "show you this cute video of my cat"→video of cat; "haven\'t texted her back"→message). Decide ONE action, return ONLY JSON. Allowed: {"action":"maps","place":""} {"action":"walk","dest":""} {"action":"movies","day":""} {"action":"booking","time":""} {"action":"calendar","day":"","time":""} {"action":"photos","q":""} {"action":"video","q":""} {"action":"message","who":""} {"action":"drive","subject":"","kind":""} {"action":"camera"} {"action":"web","q":""} {"action":"weather"} {"action":"music"} {"action":"buzz","reason":""}. RULES: only use what was said; never invent a time, name, day or place (leave ""); if not confident return buzz. JSON only.';
+function parseJSON(txt){const m=txt.match(/\{[\s\S]*\}/);return JSON.parse(m[0]);}
+async function aiDecide(text){const out=await onDeviceAI.prompt('Heard: "'+text+'"');return parseJSON(out);}
+async function claudeDecide(text){const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':getKey(),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:200,system:SYSTEM,messages:[{role:'user',content:'Heard: "'+text+'"'}]})});const j=await r.json();return parseJSON((j.content||[]).map(c=>c.text).join(''));}
+</script>
+</body>
+</html>

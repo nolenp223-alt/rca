@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en" class="js">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>RCA — It listens to your life.</title>
+<style>
+@font-face{font-family:'Space Grotesk';src:url('rca-assets/spacegrotesk.woff2') format('woff2');font-weight:300 700;font-display:swap;}
+:root{
+  --bg:#04050a; --ink:#f4f6fc; --dim:#8b93ad; --faint:#5a6075;
+  --blue:#5b8cff; --violet:#a06bff; --cyan:#49e6ff; --green:#37d67a; --amber:#ffb454; --pink:#ff6bcb;
+  --line:#1b2138;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{background:var(--bg);color:var(--ink);}
+html{-webkit-font-smoothing:antialiased;}
+body{font-family:'Space Grotesk',-apple-system,BlinkMacSystemFont,sans-serif;overflow-x:hidden;cursor:none;}
+a{color:inherit;text-decoration:none;}
+.mono{font-family:ui-monospace,'SF Mono',Menlo,monospace;}
+
+/* hide default + custom cursor */
+.cursor,.cursor-ring{position:fixed;top:0;left:0;border-radius:50%;pointer-events:none;z-index:9999;mix-blend-mode:difference;}
+.cursor{width:8px;height:8px;background:#fff;margin:-4px 0 0 -4px;}
+.cursor-ring{width:40px;height:40px;border:1.5px solid #fff;margin:-20px 0 0 -20px;transition:width .3s,height .3s,margin .3s,opacity .3s;opacity:.6;}
+.cursor-ring.big{width:74px;height:74px;margin:-37px 0 0 -37px;opacity:1;}
+@media (pointer:coarse){body{cursor:auto;}.cursor,.cursor-ring{display:none;}}
+
+/* webgl bg */
+#gl{position:fixed;inset:0;z-index:0;pointer-events:none;}
+.bg-fallback{position:fixed;inset:0;z-index:-1;background:
+   radial-gradient(900px 700px at 20% 10%, #16224d 0%, transparent 60%),
+   radial-gradient(900px 700px at 85% 90%, #2a1a5a 0%, transparent 60%), var(--bg);}
+
+/* progress */
+.prog{position:fixed;top:0;left:0;height:2px;width:0;z-index:500;background:linear-gradient(90deg,var(--cyan),var(--blue),var(--violet));box-shadow:0 0 14px var(--blue);}
+
+main{position:relative;z-index:1;}
+section{position:relative;padding:0 6vw;}
+.center{min-height:100vh;display:flex;flex-direction:column;justify-content:center;}
+.eyebrow{font-size:13px;letter-spacing:.34em;text-transform:uppercase;color:var(--blue);font-weight:500;}
+h1,h2,h3{font-weight:700;letter-spacing:-.02em;line-height:1;}
+.display{font-size:clamp(56px,12vw,190px);line-height:.92;}
+.h2{font-size:clamp(34px,6vw,82px);line-height:1.0;}
+.lead{font-size:clamp(18px,2.1vw,26px);color:var(--dim);font-weight:400;line-height:1.45;max-width:760px;}
+.grad{background:linear-gradient(110deg,#7ea3ff,#c4a3ff 45%,#62e6c6);-webkit-background-clip:text;background-clip:text;color:transparent;}
+.glow{text-shadow:0 0 60px rgba(91,140,255,.45);}
+
+/* reveal start-states (only when JS on, to avoid FOUC; if JS dies content stays visible) */
+.js .fx{opacity:0;}
+.js .fxu{opacity:0;transform:translateY(60px);}
+.hero-line{overflow:hidden;}
+.js .hero-char{display:inline-block;transform:translateY(110%);}
+.js .hero-soft{opacity:0;transform:translateY(20px);}
+
+/* HERO */
+#hero .eyebrow{margin-bottom:30px;}
+#hero .sub{margin-top:34px;}
+.scrollcue{position:absolute;bottom:34px;left:6vw;display:flex;align-items:center;gap:12px;font-size:12px;letter-spacing:.2em;color:var(--faint);}
+.scrollcue .bar{width:46px;height:1px;background:var(--faint);position:relative;overflow:hidden;}
+.scrollcue .bar::after{content:'';position:absolute;inset:0;width:40%;background:var(--blue);animation:run 1.8s infinite;}
+@keyframes run{from{left:-40%}to{left:100%}}
+
+/* NOT SIRI */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:5vw;align-items:center;}
+.kill{position:relative;}
+.kill .bubble{display:inline-block;background:#10friangle;}
+.bubble{display:inline-block;background:#171c2e;border:1px solid var(--line);border-radius:18px 18px 18px 4px;padding:16px 20px;font-size:20px;color:var(--dim);}
+.struck{position:relative;color:var(--faint);}
+.struck::after{content:'';position:absolute;left:-6px;right:-6px;top:52%;height:2px;background:var(--pink);transform:scaleX(0);transform-origin:left;}
+.struck.go::after{transform:scaleX(1);transition:transform .6s ease .2s;}
+.tag{display:inline-flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--green);}
+
+/* generic */
+.maxw{max-width:1180px;margin:0 auto;}
+.kpi{font-size:clamp(60px,9vw,150px);font-weight:700;line-height:.9;letter-spacing:-.03em;}
+
+/* HOW rows */
+.rowflow{display:flex;flex-direction:column;gap:40px;margin-top:70px;}
+.flow{display:grid;grid-template-columns:90px 1fr;gap:28px;align-items:center;}
+.flow .num{font-size:15px;color:var(--blue);}
+.flow .ic{width:78px;height:78px;border-radius:24px;display:flex;align-items:center;justify-content:center;font-size:34px;background:#0e1428;border:1px solid var(--line);}
+.flow h3{font-size:clamp(26px,3.4vw,44px);}
+.flow p{color:var(--dim);font-size:18px;max-width:620px;margin-top:8px;}
+.flowgrid{display:grid;grid-template-columns:78px 1fr;gap:26px;align-items:center;}
+
+/* 30s buffer */
+.bufcard{margin-top:54px;border:1px solid var(--line);border-radius:26px;background:rgba(8,11,22,.6);backdrop-filter:blur(8px);padding:26px;}
+#bufcanvas{width:100%;height:120px;display:block;border-radius:14px;background:#06080f;}
+.buflab{display:flex;justify-content:space-between;margin-top:14px;font-size:13px;color:var(--dim);}
+
+/* horizontal examples */
+.h-wrap{height:100vh;overflow:hidden;display:flex;align-items:center;}
+.h-track{display:flex;gap:34px;padding:0 6vw;will-change:transform;}
+.h-panel{flex:0 0 auto;width:min(70vw,720px);height:64vh;border-radius:30px;border:1px solid var(--line);
+  background:linear-gradient(160deg,rgba(20,26,48,.9),rgba(8,11,22,.9));padding:46px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden;}
+.h-panel .heard{font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:var(--faint);}
+.h-panel .said{font-size:clamp(28px,3.6vw,52px);font-weight:700;line-height:1.05;margin-top:14px;}
+.h-panel .arrow{font-size:30px;color:var(--blue);margin:auto 0 14px;}
+.h-panel .act{display:flex;align-items:center;gap:16px;}
+.h-panel .appic{width:60px;height:60px;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:28px;flex:0 0 auto;}
+.h-panel .actt{font-size:18px;color:var(--ink);}
+.h-panel .actt small{display:block;color:var(--dim);font-size:14px;margin-top:3px;}
+.h-panel .blob{position:absolute;width:340px;height:340px;border-radius:50%;filter:blur(80px);opacity:.35;right:-80px;top:-80px;}
+.h-head{padding:0 6vw;}
+
+/* RULES */
+.rules{display:flex;flex-direction:column;gap:0;margin-top:50px;border-top:1px solid var(--line);}
+.rule{display:flex;align-items:center;gap:28px;padding:30px 4px;border-bottom:1px solid var(--line);}
+.rule .n{font-size:14px;color:var(--faint);width:40px;}
+.rule .x{font-size:clamp(20px,2.6vw,34px);font-weight:500;}
+.rule .x b{color:var(--green);}
+
+/* marquee */
+.marq{overflow:hidden;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:26px 0;margin-top:90px;}
+.marq-in{display:flex;gap:60px;white-space:nowrap;width:max-content;animation:marq 26s linear infinite;}
+.marq span{font-size:26px;color:var(--faint);display:flex;align-items:center;gap:14px;}
+@keyframes marq{to{transform:translateX(-50%)}}
+
+/* future / roadmap */
+.future{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:60px;}
+.fcard{border:1px solid var(--line);border-radius:24px;padding:30px;background:rgba(10,14,28,.55);position:relative;overflow:hidden;}
+.fcard .pill{font-size:11px;letter-spacing:.16em;text-transform:uppercase;padding:5px 11px;border-radius:30px;display:inline-block;margin-bottom:18px;}
+.fcard h3{font-size:24px;margin-bottom:10px;}
+.fcard p{color:var(--dim);font-size:15.5px;line-height:1.5;}
+.fcard .fic{font-size:30px;margin-bottom:18px;}
+
+/* CTA */
+#cta{text-align:center;align-items:center;}
+#cta .maxw{display:flex;flex-direction:column;align-items:center;}
+.cta-btn{margin-top:46px;position:relative;display:inline-flex;align-items:center;gap:16px;padding:26px 52px;border-radius:70px;
+  background:linear-gradient(110deg,var(--blue),var(--violet));font-size:24px;font-weight:700;color:#fff;
+  box-shadow:0 24px 80px rgba(91,140,255,.5);will-change:transform;}
+.cta-btn .pl{width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;}
+.cta-sub{margin-top:24px;color:var(--dim);font-size:15px;}
+.ask{margin-top:40px;font-size:19px;color:var(--ink);}
+.ask b{color:var(--amber);}
+footer{padding:80px 6vw 60px;color:var(--faint);font-size:13px;border-top:1px solid var(--line);margin-top:90px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;}
+
+@media(max-width:860px){
+  .split,.future{grid-template-columns:1fr;}
+  .h-panel{width:84vw;height:60vh;padding:30px;}
+  .cursor,.cursor-ring{display:none;}body{cursor:auto;}
+}
+</style>
+</head>
+<body>
+<div class="bg-fallback"></div>
+<canvas id="gl"></canvas>
+<div class="prog" id="prog"></div>
+<div class="cursor" id="cur"></div>
+<div class="cursor-ring" id="ring"></div>
+
+<main>
+  <!-- HERO -->
+  <section id="hero" class="center">
+    <div class="maxw">
+      <div class="eyebrow hero-soft">Rolling Context Assistant</div>
+      <h1 class="display glow"><span class="hero-line"><span class="cw">RCA</span></span></h1>
+      <p class="lead sub hero-soft">It listens to <span class="grad">your life</span> — not your commands.<br>
+        You talk to the people around you. Your phone just <em>does the thing.</em></p>
+    </div>
+    <div class="scrollcue hero-soft"><span class="bar"></span> SCROLL</div>
+  </section>
+
+  <!-- NOT SIRI -->
+  <section class="center">
+    <div class="maxw">
+      <div class="eyebrow fx">The difference</div>
+      <h2 class="h2 fxu" style="margin:18px 0 50px;max-width:1000px;">You never talk <span class="grad">to</span> it.<br>It just hears the conversation you’re already having.</h2>
+      <div class="split">
+        <div class="kill fx">
+          <div class="tag" style="color:var(--pink)">✕ &nbsp;The old way</div>
+          <div class="bubble struck" id="siriStruck" style="margin-top:18px;">“Hey Siri, add an event Friday at noon, title blank, no location…”</div>
+          <p class="lead" style="font-size:18px;margin-top:22px;">Stop. Address the robot. Phrase it perfectly. Wait.</p>
+        </div>
+        <div class="fx">
+          <div class="tag">● &nbsp;RCA</div>
+          <p class="h2" style="font-size:clamp(24px,3vw,40px);margin-top:14px;line-height:1.15;">“omg I <span class="grad">have</span> to show you<br>this cute video of my cat”</p>
+          <p class="lead" style="font-size:18px;margin-top:18px;">You said it to a friend. You press the button. Cat videos are already on screen.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BIG STATEMENT -->
+  <section class="center">
+    <div class="maxw">
+      <div class="eyebrow fx">The idea</div>
+      <h2 class="display" style="font-size:clamp(40px,8vw,120px);margin-top:20px;max-width:1180px;">
+        <span class="fxu">Press once.</span><br>
+        <span class="fxu">It already heard</span><br>
+        <span class="fxu grad">the last 30 seconds.</span>
+      </h2>
+      <p class="lead fx" style="margin-top:34px;">No menus. No wake word. No opening an app. It happens, instantly, on whatever screen you’re on.</p>
+    </div>
+  </section>
+
+  <!-- HOW -->
+  <section style="padding-top:14vh;padding-bottom:8vh;">
+    <div class="maxw">
+      <div class="eyebrow fx">How it works</div>
+      <h2 class="h2 fxu" style="margin-top:16px;">Three parts. One press.</h2>
+      <div class="rowflow">
+        <div class="flowgrid fx"><div class="ic">🎙️</div><div><div class="num mono">01 / THE EAR</div><h3>Always the last 30 seconds.</h3><p>It listens while it’s on, holding a true rolling 30-second window. The oldest sound is erased the instant new sound arrives.</p></div></div>
+        <div class="flowgrid fx"><div class="ic">🧠</div><div><div class="num mono">02 / THE BRAIN</div><h3>Reads the room, not commands.</h3><p>It understands what you meant from how people actually talk — and respects what you didn’t say. It never invents a detail.</p></div></div>
+        <div class="flowgrid fx"><div class="ic">✋</div><div><div class="num mono">03 / THE HANDS</div><h3>Acts inside your real apps.</h3><p>Maps, Messages, Calendar, Photos, the web — it opens the right one and does it, then disappears.</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 30s BUFFER -->
+  <section class="center">
+    <div class="maxw">
+      <div class="eyebrow fx">Private by design</div>
+      <h2 class="h2 fxu" style="margin-top:16px;">A 30-second memory.<br>Nothing more, ever.</h2>
+      <div class="bufcard fx">
+        <canvas id="bufcanvas" width="1600" height="240"></canvas>
+        <div class="buflab"><span>← erased forever</span><span style="color:var(--blue)">always the last 30 seconds</span><span style="color:var(--amber)">now ▶</span></div>
+      </div>
+      <p class="lead fx" style="margin-top:30px;">Nothing is recorded, saved, or uploaded. There’s no history to leak — because there’s no history at all.</p>
+    </div>
+  </section>
+
+  <!-- HORIZONTAL EXAMPLES -->
+  <section style="padding:0;">
+    <div class="h-head center" style="min-height:auto;padding-top:10vh;padding-bottom:4vh;">
+      <div class="maxw"><div class="eyebrow fx">Overheard → done</div>
+        <h2 class="h2 fxu" style="margin-top:16px;">It just acts on real life.</h2>
+        <p class="lead fx" style="margin-top:14px;">These are things you’d say to a person — not to a phone. →</p></div>
+    </div>
+    <div class="h-wrap" id="hwrap">
+      <div class="h-track" id="htrack">
+        <div class="h-panel"><div class="blob" style="background:var(--cyan)"></div><div><div class="heard">You said to a friend</div><div class="said">“I heard it was cold out — let me double check”</div></div><div class="arrow">↓</div><div class="act"><div class="appic" style="background:rgba(73,230,255,.16)">⛅</div><div class="actt">Weather opens<small>Your local forecast, instantly.</small></div></div></div>
+        <div class="h-panel"><div class="blob" style="background:var(--pink)"></div><div><div class="heard">You said to a friend</div><div class="said">“omg I have to show you this cute video of my cat”</div></div><div class="arrow">↓</div><div class="act"><div class="appic" style="background:rgba(255,107,203,.16)">🎬</div><div class="actt">Cat videos, playing<small>Pulled up and ready — no searching.</small></div></div></div>
+        <div class="h-panel"><div class="blob" style="background:var(--green)"></div><div><div class="heard">You muttered to yourself</div><div class="said">“ugh I still haven’t texted her back”</div></div><div class="arrow">↓</div><div class="act"><div class="appic" style="background:rgba(55,214,122,.16)">💬</div><div class="actt">Messages, draft ready<small>It writes it. You decide to send.</small></div></div></div>
+        <div class="h-panel"><div class="blob" style="background:var(--blue)"></div><div><div class="heard">You said to a friend</div><div class="said">“we should grab dinner at Nando’s”</div></div><div class="arrow">↓</div><div class="act"><div class="appic" style="background:rgba(91,140,255,.16)">📍</div><div class="actt">Maps → Nando’s<small>The place named. It won’t pick for you.</small></div></div></div>
+        <div class="h-panel"><div class="blob" style="background:var(--violet)"></div><div><div class="heard">You said to a friend</div><div class="said">“I’ll be there Friday at noon”</div></div><div class="arrow">↓</div><div class="act"><div class="appic" style="background:rgba(160,107,255,.16)">📅</div><div class="actt">Calendar · Friday · 12<small>Every other field left blank for you.</small></div></div></div>
+        <div class="h-panel"><div class="blob" style="background:var(--amber)"></div><div><div class="heard">Someone wondered aloud</div><div class="said">“wait — how tall is the Eiffel Tower again?”</div></div><div class="arrow">↓</div><div class="act"><div class="appic" style="background:rgba(255,180,84,.16)">🔎</div><div class="actt">The real answer<small>330 m — not a page of links.</small></div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RULES -->
+  <section style="padding-top:14vh;padding-bottom:6vh;">
+    <div class="maxw">
+      <div class="eyebrow fx">Trust is the product</div>
+      <h2 class="h2 fxu" style="margin-top:16px;">Promises it never breaks.</h2>
+      <div class="rules">
+        <div class="rule fx"><span class="n mono">01</span><span class="x">Only acts on <b>what was actually said.</b></span></div>
+        <div class="rule fx"><span class="n mono">02</span><span class="x">Never invents a time, a name, or a place.</span></div>
+        <div class="rule fx"><span class="n mono">03</span><span class="x">Said “at 3”? Uses 3. Not said? <b>Left blank.</b></span></div>
+        <div class="rule fx"><span class="n mono">04</span><span class="x">Never sends a message on its own.</span></div>
+        <div class="rule fx"><span class="n mono">05</span><span class="x">Not sure? It <b>buzzes</b> instead of guessing.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MARQUEE -->
+  <div class="marq"><div class="marq-in">
+    <span>📍 Maps</span><span>💬 Messages</span><span>📅 Calendar</span><span>🖼️ Photos</span><span>📄 Drive</span><span>⛅ Weather</span><span>📷 Camera</span><span>🎵 Music</span><span>🎬 Video</span><span>🧭 Safari</span>
+    <span>📍 Maps</span><span>💬 Messages</span><span>📅 Calendar</span><span>🖼️ Photos</span><span>📄 Drive</span><span>⛅ Weather</span><span>📷 Camera</span><span>🎵 Music</span><span>🎬 Video</span><span>🧭 Safari</span>
+  </div></div>
+
+  <!-- FUTURE -->
+  <section style="padding-top:12vh;padding-bottom:6vh;">
+    <div class="maxw">
+      <div class="eyebrow fx">On the roadmap</div>
+      <h2 class="h2 fxu" style="margin-top:16px;">Where it goes next.</h2>
+      <div class="future">
+        <div class="fcard fx"><div class="fic">👤</div><span class="pill" style="background:rgba(91,140,255,.16);color:var(--blue)">Accounts</span><h3>Your profile, your context</h3><p>A private profile it sets up like a smart assistant — home, school, work, your classes & teachers, frequent places, the friends you mention. So “text her” knows who “her” is.</p></div>
+        <div class="fcard fx"><div class="fic">🗣️</div><span class="pill" style="background:rgba(160,107,255,.16);color:var(--violet)">Onboarding</span><h3>Conversational setup</h3><p>One question at a time, by voice or text. Skip anything, come back later, add your own custom facts whenever you want.</p></div>
+        <div class="fcard fx"><div class="fic">🔌</div><span class="pill" style="background:rgba(55,214,122,.16);color:var(--green)">Integrations</span><h3>More apps over time</h3><p>Google Drive, Docs, Classroom, your music, your rides. New integrations drop in as the brain grows — no reinstall.</p></div>
+        <div class="fcard fx"><div class="fic">⌚</div><span class="pill" style="background:rgba(73,230,255,.16);color:var(--cyan)">Everywhere</span><h3>Watch & cross-device</h3><p>The same press from your wrist. Pick up on your Mac what your phone just heard.</p></div>
+        <div class="fcard fx"><div class="fic">🧠</div><span class="pill" style="background:rgba(255,180,84,.16);color:var(--amber)">Smarter</span><h3>Learns your patterns</h3><p>Over time it gets your routines and shorthand — fully on-device, fully private.</p></div>
+        <div class="fcard fx"><div class="fic">🔒</div><span class="pill" style="background:rgba(255,107,203,.16);color:var(--pink)">Private core</span><h3>On-device always</h3><p>The 30-second rule never changes. Your conversations stay on your phone.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section id="cta" class="center">
+    <div class="maxw">
+      <div class="eyebrow fx">See it think</div>
+      <h2 class="display fxu" style="font-size:clamp(48px,10vw,140px);margin:10px 0 8px;">Already real.</h2>
+      <p class="lead fx">Not a mock-up. A working prototype that listens, understands a sentence the way a person would, and opens the right app — live.</p>
+      <a class="cta-btn magnetic" id="ctaBtn" href="rca-prototype.html" target="_blank"><span class="pl">▶</span> Try the live demo</a>
+      <div class="cta-sub fx">Opens in a new tab · “Start the day,” tap a phrase, press the Action Button.</div>
+    </div>
+  </section>
+
+  <footer>
+    <span>RCA — Rolling Context Assistant</span>
+    <span class="mono">It listens to your life, not your commands.</span>
+    <span>Confidential</span>
+  </footer>
+</main>
+
+<script src="rca-assets/three.min.js"></script>
+<script src="rca-assets/gsap.min.js"></script>
+<script src="rca-assets/ScrollTrigger.min.js"></script>
+<script src="rca-assets/lenis.min.js"></script>
+<script>
+/* ===== custom cursor ===== */
+(function(){
+  const cur=document.getElementById('cur'),ring=document.getElementById('ring');
+  if(window.matchMedia('(pointer:coarse)').matches)return;
+  let rx=innerWidth/2,ry=innerHeight/2,cx=rx,cy=ry;
+  addEventListener('mousemove',e=>{cur.style.transform='translate('+e.clientX+'px,'+e.clientY+'px)';rx=e.clientX;ry=e.clientY;});
+  (function loop(){cx+=(rx-cx)*.18;cy+=(ry-cy)*.18;ring.style.transform='translate('+cx+'px,'+cy+'px)';requestAnimationFrame(loop);})();
+  document.querySelectorAll('a,button,.magnetic,.h-panel').forEach(el=>{el.addEventListener('mouseenter',()=>ring.classList.add('big'));el.addEventListener('mouseleave',()=>ring.classList.remove('big'));});
+})();
+
+/* ===== progress bar ===== */
+const prog=document.getElementById('prog');
+
+/* ===== WebGL living field (Three.js) ===== */
+let glScroll=0;
+(function(){
+  if(!window.THREE)return;
+  try{
+    const cv=document.getElementById('gl');
+    const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+    renderer.setSize(innerWidth,innerHeight);
+    const scene=new THREE.Scene();
+    const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,0.1,200);
+    camera.position.set(0,9,17);camera.lookAt(0,0,0);
+    const SMALL=innerWidth<760;const COLS=SMALL?92:170,ROWS=SMALL?60:110,GAPX=SMALL?0.5:0.34,GAPZ=SMALL?0.5:0.34;
+    const N=COLS*ROWS;const pos=new Float32Array(N*3);let i=0;
+    for(let z=0;z<ROWS;z++)for(let x=0;x<COLS;x++){pos[i++]=(x-COLS/2)*GAPX;pos[i++]=0;pos[i++]=(z-ROWS/2)*GAPZ;}
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+    const mat=new THREE.ShaderMaterial({
+      transparent:true,depthTest:false,blending:THREE.AdditiveBlending,
+      uniforms:{uTime:{value:0},uMouse:{value:new THREE.Vector2(0,0)},uScroll:{value:0}},
+      vertexShader:`uniform float uTime;uniform vec2 uMouse;uniform float uScroll;varying float vH;
+        void main(){vec3 p=position;
+          float w=sin(p.x*0.35+uTime*0.7)*0.5+sin(p.z*0.42+uTime*0.85)*0.5;
+          w+=sin((p.x+p.z)*0.18+uTime*1.1)*0.55;
+          float d=distance(p.xz,uMouse*14.0);
+          w+=sin(d*0.55-uTime*2.0)*exp(-d*0.16)*1.6;
+          w+=uScroll*1.5;
+          p.y=w;vH=w;
+          vec4 mv=modelViewMatrix*vec4(p,1.0);
+          gl_PointSize=(26.0/-mv.z);
+          gl_Position=projectionMatrix*mv;}`,
+      fragmentShader:`precision mediump float;varying float vH;
+        void main(){vec2 c=gl_PointCoord-0.5;float a=smoothstep(0.5,0.0,length(c));
+          float h=clamp(vH*0.45+0.5,0.0,1.0);
+          vec3 col=mix(vec3(0.18,0.36,1.0),vec3(0.66,0.36,1.0),h);
+          col=mix(col,vec3(0.28,0.9,1.0),smoothstep(0.7,1.0,h));
+          gl_FragColor=vec4(col,a*0.85);}`
+    });
+    const pts=new THREE.Points(geo,mat);scene.add(pts);
+    const mouse={x:0,y:0},m={x:0,y:0};
+    addEventListener('mousemove',e=>{mouse.x=(e.clientX/innerWidth)*2-1;mouse.y=-((e.clientY/innerHeight)*2-1);});
+    addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();});
+    const clock=new THREE.Clock();let hidden=false;
+    document.addEventListener('visibilitychange',()=>hidden=document.hidden);
+    (function render(){requestAnimationFrame(render);if(hidden)return;
+      const t=clock.getElapsedTime();m.x+=(mouse.x-m.x)*.05;m.y+=(mouse.y-m.y)*.05;
+      mat.uniforms.uTime.value=t;mat.uniforms.uMouse.value.set(m.x,m.y);
+      mat.uniforms.uScroll.value=glScroll;
+      pts.rotation.y=m.x*0.18+t*0.02;
+      camera.position.y=9-glScroll*4;camera.lookAt(0,0,0);
+      renderer.render(scene,camera);})();
+  }catch(e){console.warn('webgl off',e);}
+})();
+
+/* ===== buffer canvas ===== */
+(function(){
+  const cv=document.getElementById('bufcanvas');if(!cv)return;const c=cv.getContext('2d');
+  const W=cv.width,H=cv.height,mid=H/2,bars=[];const COUNT=120;
+  for(let i=0;i<COUNT;i++)bars.push(Math.random());
+  let off=0;
+  (function draw(){requestAnimationFrame(draw);
+    c.clearRect(0,0,W,H);off+=1.4;if(off>W/COUNT){off=0;bars.push(Math.abs(Math.sin(Date.now()*0.002))*0.6+Math.random()*0.4);if(bars.length>COUNT+2)bars.shift();}
+    const bw=W/COUNT;
+    for(let i=0;i<bars.length;i++){const x=i*bw-off;const v=bars[i]*(H*0.42);const a=0.2+0.8*(i/bars.length);
+      const g=c.createLinearGradient(0,mid-v,0,mid+v);g.addColorStop(0,'rgba(73,230,255,'+a+')');g.addColorStop(1,'rgba(160,107,255,'+a+')');
+      c.fillStyle=g;c.fillRect(x,mid-v,bw*0.55,v*2);}
+  })();
+})();
+
+/* ===== Lenis smooth scroll + GSAP ScrollTrigger ===== */
+window.addEventListener('load',()=>{
+  const hasGSAP=!!window.gsap;
+  if(!hasGSAP){document.documentElement.classList.remove('js');return;}
+  gsap.registerPlugin(ScrollTrigger);
+
+  let lenis=null;
+  if(window.Lenis){
+    lenis=new Lenis({lerp:0.1,smoothWheel:true});
+    lenis.on('scroll',()=>{ScrollTrigger.update();glScroll=window.scrollY/(document.body.scrollHeight-innerHeight||1);});
+    gsap.ticker.add(t=>lenis.raf(t*1000));gsap.ticker.lagSmoothing(0);
+  }
+  addEventListener('scroll',()=>{const max=document.body.scrollHeight-innerHeight;glScroll=scrollY/(max||1);prog.style.width=(glScroll*100)+'%';},{passive:true});
+
+  /* hero intro */
+  const word=document.querySelector('.cw');
+  if(word){const s=word.textContent;word.innerHTML='';[...s].forEach(ch=>{const sp=document.createElement('span');sp.className='hero-char';sp.textContent=ch;word.appendChild(sp);});}
+  const tl=gsap.timeline({defaults:{ease:'power4.out'}});
+  tl.to('.hero-char',{y:'0%',duration:1.1,stagger:0.08})
+    .to('.hero-soft',{opacity:1,y:0,duration:0.9,stagger:0.12},'-=0.6');
+
+  /* generic reveals */
+  gsap.utils.toArray('.fxu').forEach(el=>gsap.to(el,{opacity:1,y:0,duration:1,ease:'power3.out',scrollTrigger:{trigger:el,start:'top 86%'}}));
+  gsap.utils.toArray('.fx').forEach(el=>{if(el.classList.contains('fxu'))return;gsap.to(el,{opacity:1,duration:1.1,ease:'power2.out',scrollTrigger:{trigger:el,start:'top 88%'}});});
+
+  /* strike-through on the Siri line */
+  ScrollTrigger.create({trigger:'#siriStruck',start:'top 70%',onEnter:()=>document.getElementById('siriStruck').classList.add('go')});
+
+  /* horizontal examples */
+  const track=document.getElementById('htrack');
+  if(track){
+    const dist=()=>track.scrollWidth-innerWidth+ (innerWidth*0.12);
+    gsap.to(track,{x:()=>-(dist()),ease:'none',
+      scrollTrigger:{trigger:'#hwrap',pin:true,scrub:1,start:'top top',end:()=>'+='+dist(),invalidateOnRefresh:true}});
+  }
+
+  /* magnetic CTA */
+  const btn=document.getElementById('ctaBtn');
+  if(btn){btn.addEventListener('mousemove',e=>{const r=btn.getBoundingClientRect();gsap.to(btn,{x:(e.clientX-(r.left+r.width/2))*0.3,y:(e.clientY-(r.top+r.height/2))*0.5,duration:0.4});});
+    btn.addEventListener('mouseleave',()=>gsap.to(btn,{x:0,y:0,duration:0.6,ease:'elastic.out(1,0.3)'}));}
+
+  ScrollTrigger.refresh();
+});
+</script>
+</body>
+</html>
